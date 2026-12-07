@@ -1,0 +1,43 @@
+import os
+from dotenv import load_dotenv
+from openai import OpenAI
+
+load_dotenv()
+client = OpenAI(
+    api_key=os.getenv("OPENAI_API_KEY"),
+    base_url=os.getenv("OPENAI_BASE_URL"),
+)
+MODEL = os.getenv("MODEL_NAME")
+
+# 实验 A：证明大模型绝对“无状态”
+print("=== 实验 A：验证无状态 ===")
+r1 = client.chat.completions.create(
+    model=MODEL,
+    messages=[{"role": "user", "content": "记住我的暗语是：蓝鲸42。回复收到即可。"}],
+)
+print("第1轮回复:", r1.choices[0].message.content)
+
+# 注意：这里故意不把 r1 的内容放进 messages
+r2 = client.chat.completions.create(
+    model=MODEL,
+    messages=[{"role": "user", "content": "我刚才告诉你的暗语是什么？"}],
+)
+print("第2轮回复（不带历史）:", r2.choices[0].message.content)
+
+# 实验 B：拆开看 SSE 流式输出的真实数据结构
+print("\n=== 实验 B：解剖 SSE 流式分片 ===")
+stream = client.chat.completions.create(
+    model=MODEL,
+    messages=[{"role": "user", "content": "用一句话解释什么是 HTTP 协议。"}],
+    stream=True,
+    stream_options={"include_usage": True},  # 关键参数：让最后一个包带回 Token 消耗
+)
+
+for idx, chunk in enumerate(stream):
+    if idx < 3:
+        # 只打印前 3 个原始 chunk，看清底层 JSON 长什么样
+        print(f"\n[原始 Chunk {idx}]: {chunk.model_dump_json()}")
+    if chunk.choices and chunk.choices[0].delta.content:
+        print(chunk.choices[0].delta.content, end="", flush=True)
+    if chunk.usage:
+        print(f"\n\n[最终账单 Usage]: {chunk.usage}")
