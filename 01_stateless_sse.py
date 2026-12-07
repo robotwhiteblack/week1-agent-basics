@@ -48,11 +48,39 @@ stream = client.chat.completions.create(
     stream_options={"include_usage": True},  # 关键参数：让最后一个包带回 Token 消耗
 )
 
+# for idx, chunk in enumerate(stream):
+#     if idx < 7:
+#         # 只打印前 3 个原始 chunk，看清底层 JSON 长什么样
+#         print(f"\n[原始 Chunk {idx}]: {chunk.model_dump_json()}")
+#     if chunk.choices and chunk.choices[0].delta.content:
+#         print(chunk.choices[0].delta.content, end="", flush=True)
+#     if chunk.usage:
+#         print(f"\n\n[最终账单 Usage]: {chunk.usage}")
+
+full_reply = []      # 用来收集每一个碎片，最后拼成完整回答
+final_usage = None   # 用来留住最终的 Token 账单
+total_chunks = 0     # 统计服务器一共切了多少个包
+
 for idx, chunk in enumerate(stream):
-    if idx < 7:
-        # 只打印前 3 个原始 chunk，看清底层 JSON 长什么样
+    total_chunks += 1
+
+    # 只打印前 3 个原始包结构用于观察（想看更多自己改数字）
+    if idx < 3:
         print(f"\n[原始 Chunk {idx}]: {chunk.model_dump_json()}")
+
+    # 1. 提取增量文本：一边打字机输出，一边存进列表
     if chunk.choices and chunk.choices[0].delta.content:
-        print(chunk.choices[0].delta.content, end="", flush=True)
+        piece = chunk.choices[0].delta.content
+        print(piece, end="", flush=True)
+        full_reply.append(piece)
+
+    # 2. 提取账单：用覆盖赋值（不要累加！兼容不同厂商的包格式）
     if chunk.usage:
-        print(f"\n\n[最终账单 Usage]: {chunk.usage}")
+        final_usage = chunk.usage
+
+# 流结束后，把碎片拼回完整字符串，打印最终统计
+complete_text = "".join(full_reply)
+print(f"\n\n--- 流式统计 ---")
+print(f"共收到分片数: {total_chunks}")
+print(f"拼接后的完整文本: {complete_text}")
+print(f"最终计费账单: {final_usage}")
