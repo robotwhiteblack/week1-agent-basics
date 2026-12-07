@@ -24,6 +24,21 @@ r2 = client.chat.completions.create(
 )
 print("第2轮回复（不带历史）:", r2.choices[0].message.content)
 
+# 实验 A2：手动拼接完整历史，验证“多轮对话”的真相
+print("\n=== 实验 A2：手动带上历史消息 ===")
+history = [
+    {"role": "user", "content": "记住我的暗语是：蓝鲸42。回复收到即可。"},
+    {"role": "assistant", "content": r1.choices[0].message.content},
+    {"role": "user", "content": "我刚才告诉你的暗语是什么？"},
+]
+
+r3 = client.chat.completions.create(
+    model=MODEL,
+    messages=history,
+)
+print("第3轮回复（带历史）:", r3.choices[0].message.content)
+
+
 # 实验 B：拆开看 SSE 流式输出的真实数据结构
 print("\n=== 实验 B：解剖 SSE 流式分片 ===")
 stream = client.chat.completions.create(
@@ -34,7 +49,7 @@ stream = client.chat.completions.create(
 )
 
 for idx, chunk in enumerate(stream):
-    if idx < 3:
+    if idx < 7:
         # 只打印前 3 个原始 chunk，看清底层 JSON 长什么样
         print(f"\n[原始 Chunk {idx}]: {chunk.model_dump_json()}")
     if chunk.choices and chunk.choices[0].delta.content:
